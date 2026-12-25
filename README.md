@@ -26,7 +26,7 @@ All 15 records are in [results/events.md](results/events.md), and as data in [re
 
 ## Run it
 
-You need Node.js 20 or newer, Git 2.31 or newer, and `claude` on your PATH. No API key is needed.
+You need Node.js 20 or newer, Git 2.31 or newer, and `claude` on your PATH. No API key is needed. The lab has only been run on Linux so far.
 
 ```sh
 npm install

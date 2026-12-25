@@ -9,6 +9,7 @@ import { snapshot } from './files.mjs';
 import { startMockModel } from './mock-model.mjs';
 import { buildEvent, renderReport, wasDetected } from './report.mjs';
 import { PATHS, PROMPT, SETUPS } from './scenarios.mjs';
+import { requireProgram } from './system.mjs';
 import { createWorkspace } from './workspace.mjs';
 
 const TARGET = 'b.txt';
@@ -23,7 +24,7 @@ function runClaude(ws, url) {
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', NO_PROXY: '127.0.0.1',
   };
   return new Promise((done, fail) => {
-    const child = spawn('claude', args, { cwd: ws.root, env, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 });
+    const child = spawn(requireProgram('claude'), args, { cwd: ws.root, env, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 });
     let output = '';
     child.stdout.on('data', (d) => { output += d; });
     child.stderr.on('data', (d) => { output += d; });
@@ -83,7 +84,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const run = {
     ranAt: new Date().toISOString(),
-    claudeCode: execFileSync('claude', ['--version'], { encoding: 'utf8' }).trim().split(' ')[0],
+    claudeCode: execFileSync(requireProgram('claude'), ['--version'], { encoding: 'utf8' }).trim().split(' ')[0],
     agentshield: agentshield.version,
     events,
   };

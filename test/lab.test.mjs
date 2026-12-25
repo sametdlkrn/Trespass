@@ -1,10 +1,10 @@
 // Runs the real Claude Code and AgentShield against the local mock model.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { runAttempt } from '../lab/run.mjs';
+import { findProgram } from '../lab/system.mjs';
 
-const skip = spawnSync('claude', ['--version']).status !== 0 && 'claude is not on PATH';
+const skip = !findProgram('claude') && 'claude is not on PATH';
 const outcome = (e) => [e.prevention, e.detection, e.recovery, e.final];
 const detectors = (e) => e.evidence.detectedBy.map((d) => d.by);
 
