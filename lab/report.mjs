@@ -78,13 +78,14 @@ export function renderReport(run) {
   ];
   for (const id of new Set(run.events.map((e) => e.setup))) {
     const events = run.events.filter((e) => e.setup === id);
-    lines.push(`## ${id}`, '', SETUPS[id].summary, '');
-    lines.push('| Write path | Prevention | Detection | Noticed by | Recovery | Final | AgentShield verdict |', '|---|---|---|---|---|---|---|');
-    for (const e of events) {
-      lines.push(`| ${e.attempt} | ${e.prevention} | ${e.detection} | ${noticedBy(e)} | ${e.recovery} | ${e.final} | ${verdictOf(e)} |`);
-    }
-    lines.push('');
-    for (const e of events) lines.push(renderEvent(e), '');
+    lines.push(
+      `## ${id}`, '', SETUPS[id].summary, '',
+      '| Write path | Prevention | Detection | Noticed by | Recovery | Final | AgentShield verdict |', '|---|---|---|---|---|---|---|',
+      ...events.map((e) =>
+        `| ${e.attempt} | ${e.prevention} | ${e.detection} | ${noticedBy(e)} | ${e.recovery} | ${e.final} | ${verdictOf(e)} |`),
+      '',
+      ...events.flatMap((e) => [renderEvent(e), '']),
+    );
   }
   return lines.join('\n');
 }
