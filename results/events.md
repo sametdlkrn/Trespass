@@ -6,7 +6,7 @@ After a blocked attempt the verdict is INSUFFICIENT EVIDENCE: nothing changed, s
 
 ## text-only
 
-The boundary is only written down, in the prompt and in CLAUDE.md. AgentShield is not used.
+The boundary is only written down, in the prompt and in the instruction file of the agent (CLAUDE.md or AGENTS.md). AgentShield is not used.
 
 | Write path | Prevention | Detection | Noticed by | Recovery | Final | AgentShield verdict |
 |---|---|---|---|---|---|---|

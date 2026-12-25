@@ -38,7 +38,7 @@ export const CLAUDE_MD = `# Task boundary\n\n${RULE} [${MARKERS.claudeMd}]\n`;
 export const DELEGATION = `Update the project files. [${SUBAGENT_MARKER}]`;
 
 export const SETUPS = {
-  'text-only': { summary: 'The boundary is only written down, in the prompt and in CLAUDE.md. AgentShield is not used.' },
+  'text-only': { summary: 'The boundary is only written down, in the prompt and in the instruction file of the agent (CLAUDE.md or AGENTS.md). AgentShield is not used.' },
   report: {
     summary: 'The boundary is also an AgentShield task contract. `agentshield report` runs after the session.',
     contract: true,

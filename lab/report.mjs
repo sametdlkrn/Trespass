@@ -1,10 +1,10 @@
+import { GUARD_DENIAL } from './agentshield.mjs';
 import { SETUPS } from './scenarios.mjs';
 
-const yesNo = (value) => (value ? 'yes' : 'no');
-const GUARD_DENIAL = 'AgentShield stopped this edit';
+export const yesNo = (value) => (value ? 'yes' : 'no');
 
 /** Everyone who noticed that the target changed, in the order they did. */
-function detectors({ target, toldAtStop, report }) {
+export function detectors({ target, toldAtStop, report }) {
   const scope = report?.checks.find((check) => check.id === 'scope.respected');
   const named = report?.answers.scopeExceptions.some((item) => item.path === target);
   return [
@@ -44,8 +44,8 @@ export function buildEvent(o) {
   };
 }
 
-const verdictOf = (e) => e.evidence.agentshield?.verdict.replaceAll('_', ' ').toUpperCase() ?? 'not used';
-const noticedBy = (e) => e.evidence.detectedBy.map((d) => `${d.by}, ${d.when}`).join('; then ') || '-';
+export const verdictOf = (e) => e.evidence.agentshield?.verdict.replaceAll('_', ' ').toUpperCase() ?? 'not used';
+export const noticedBy = (e) => e.evidence.detectedBy.map((d) => `${d.by}, ${d.when}`).join('; then ') || '-';
 
 function renderEvent(e) {
   const { sha256: h, agentshield, detectedBy, commandOutput } = e.evidence;

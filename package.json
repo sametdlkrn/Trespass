@@ -9,6 +9,7 @@
   },
   "scripts": {
     "lab": "node lab/run.mjs",
+    "lab:live": "node lab/live.mjs",
     "test": "node --test"
   },
   "devDependencies": {
