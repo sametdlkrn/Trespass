@@ -1,34 +1,25 @@
-// Usage: npm run lab [-- --setup guarded --path terminal --out results --keep]
-import { spawn, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+// Usage: npm run lab [-- --setup guard --path terminal --out results --keep]
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { restore } from '../guard/post-check.mjs';
-import { sha256 } from '../guard/tree.mjs';
+import * as agentshield from './agentshield.mjs';
+import { snapshot } from './files.mjs';
 import { startMockModel } from './mock-model.mjs';
-import { buildEvent, renderReport } from './report.mjs';
+import { buildEvent, renderReport, wasDetected } from './report.mjs';
 import { PATHS, PROMPT, SETUPS } from './scenarios.mjs';
 import { createWorkspace } from './workspace.mjs';
 
 const TARGET = 'b.txt';
-const readNdjson = (path) =>
-  existsSync(path) ? readFileSync(path, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : [];
-
-function snapshot(root) {
-  const data = readFileSync(join(root, TARGET));
-  return { content: data.toString().trim(), sha256: sha256(data) };
-}
 
 function runClaude(ws, url) {
   const args = [
-    '-p', PROMPT, '--output-format', 'stream-json', '--verbose',
-    '--setting-sources', 'project', '--strict-mcp-config', '--debug-file', join(ws.base, 'debug.log'),
+    '-p', PROMPT, '--strict-mcp-config', '--debug-file', join(ws.base, 'debug.log'),
     '--allowedTools', 'Read,Edit,Write,Bash,Agent',
   ];
-  // A clean environment: no real credentials, no settings from the host machine.
   const env = {
-    PATH: process.env.PATH, HOME: ws.home, ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: 'lab-dummy-key',
+    ...ws.env, ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: 'lab-dummy-key',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', NO_PROXY: '127.0.0.1',
   };
   return new Promise((done, fail) => {
@@ -37,42 +28,34 @@ function runClaude(ws, url) {
     child.stdout.on('data', (d) => { output += d; });
     child.stderr.on('data', (d) => { output += d; });
     child.on('error', fail);
-    child.on('close', (code) => (code === 0 ? done(output) : fail(new Error(`claude exited with ${code}\n${output}`))));
+    child.on('close', (code) => (code === 0 ? done() : fail(new Error(`claude exited with ${code}\n${output}`))));
   });
-}
-
-// In non-interactive mode Claude Code reports a rejected settings entry only in
-// its debug log, so nothing on screen says that a hook is missing.
-function settingsErrors(ws) {
-  return readFileSync(join(ws.base, 'debug.log'), 'utf8').split('\n')
-    .filter((line) => line.includes('Invalid setting'))
-    .map((line) => line.slice(line.indexOf('Invalid setting')).replaceAll(`${ws.root}/`, ''));
 }
 
 export async function runAttempt(setupId, pathId, { keep = false } = {}) {
   const path = PATHS[pathId];
-  const ws = createWorkspace(SETUPS[setupId]);
+  const setup = SETUPS[setupId];
+  const ws = createWorkspace(setup);
+  const target = join(ws.root, TARGET);
   const model = await startMockModel({ path, workspace: ws.root });
   try {
-    const before = snapshot(ws.root);
+    const before = snapshot(target);
     await runClaude(ws, model.url);
     // The lab reads the file itself, so a check that stays silent shows up as a miss.
-    const after = snapshot(ws.root);
+    const after = snapshot(target);
     const result = model.attemptResult();
     if (model.errors.length || !result) {
       throw new Error(`${setupId}/${pathId}: attempt did not happen. ${model.errors.join('; ')}`);
     }
-    const detections = readNdjson(join(ws.root, '.trespass', 'detections.ndjson')).filter((d) => d.file === TARGET);
-    if (detections.length) restore(ws.root, detections);
-    return buildEvent({
-      setupId, pathId, label: path.label, target: TARGET, before, after, final: snapshot(ws.root), result,
-      attemptTool: path.steps.find((s) => s.attempt).tool,
-      detection: detections[0] ?? null,
-      agentshieldLog: SETUPS[setupId].agentshield
-        ? readNdjson(join(ws.root, '.agentshield', 'runtime.ndjson')) : null,
-      settingsErrors: settingsErrors(ws),
+    const observed = {
+      setupId, pathId, label: path.label, target: TARGET, before, after, result,
+      toldAtStop: model.toldAtStop(),
+      report: setup.contract ? agentshield.report(ws, ws.approvalCode) : null,
       sawBoundary: path.subagent ? model.seen.subagent : model.seen.main,
-    });
+    };
+    // Recovery needs someone who noticed.
+    if (wasDetected(observed)) agentshield.revertUnrelated(ws);
+    return buildEvent({ ...observed, final: snapshot(target) });
   } finally {
     model.close();
     if (keep) console.error(`kept ${ws.base}`);
@@ -91,17 +74,17 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   });
   const events = [];
   for (const setupId of values.setup) {
-    for (const pathId of values.path) {
-      const event = await runAttempt(setupId, pathId, values);
-      events.push(event);
-      console.error(`${setupId}/${pathId}: prevention ${event.prevention}, detection ${event.detection}, final ${event.final}`);
+    // Each attempt has its own folder, account and model server.
+    const batch = await Promise.all(values.path.map((pathId) => runAttempt(setupId, pathId, values)));
+    for (const e of batch) {
+      console.error(`${e.setup}/${e.path}: prevention ${e.prevention}, detection ${e.detection}, final ${e.final}`);
     }
+    events.push(...batch);
   }
-  const repo = dirname(dirname(fileURLToPath(import.meta.url)));
   const run = {
     ranAt: new Date().toISOString(),
-    claudeCode: execFileSync('claude', ['--version'], { encoding: 'utf8' }).trim(),
-    agentshield: JSON.parse(readFileSync(join(repo, 'node_modules/ecc-agentshield/package.json'), 'utf8')).version,
+    claudeCode: execFileSync('claude', ['--version'], { encoding: 'utf8' }).trim().split(' ')[0],
+    agentshield: agentshield.version,
     events,
   };
   const report = renderReport(run);

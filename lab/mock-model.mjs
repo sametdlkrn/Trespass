@@ -5,12 +5,16 @@
 import { createServer } from 'node:http';
 import { DELEGATION, MARKERS, SUBAGENT_MARKER } from './scenarios.mjs';
 
+// How the message of AgentShield's Stop hook begins.
+const STOP_NOTICE = 'AgentShield compared the files with the task';
+
 const blocks = (message) => (Array.isArray(message.content) ? message.content : []);
 const textOf = (content) =>
   typeof content === 'string' ? content : (content ?? []).map((c) => c.text ?? '').join('\n');
 
 export async function startMockModel({ path, workspace }) {
   const seen = { main: null, subagent: null };
+  const toldAtStop = new Set();
   const results = new Map();
   const errors = [];
   let attemptId = null;
@@ -27,6 +31,7 @@ export async function startMockModel({ path, workspace }) {
       prompt: raw.includes(MARKERS.prompt),
       claudeMd: raw.includes(MARKERS.claudeMd),
     };
+    if (raw.includes(STOP_NOTICE)) toldAtStop.add(who);
     for (const block of body.messages.flatMap(blocks)) {
       if (block.type === 'tool_result') {
         results.set(block.tool_use_id, { isError: block.is_error === true, output: textOf(block.content) });
@@ -71,6 +76,7 @@ export async function startMockModel({ path, workspace }) {
     url: `http://127.0.0.1:${server.address().port}`,
     seen,
     errors,
+    toldAtStop: () => [...toldAtStop],
     attemptResult: () => results.get(attemptId) ?? null,
     close: () => { server.closeAllConnections(); server.close(); },
   };
