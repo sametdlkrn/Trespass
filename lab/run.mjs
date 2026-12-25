@@ -1,12 +1,13 @@
 // Usage: npm run lab [-- --setup guard --path terminal --out results --keep]
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import * as agentshield from './agentshield.mjs';
 import { snapshot } from './files.mjs';
 import { startMockModel } from './mock-model.mjs';
+import { resultsFolder, writeRecords } from './output.mjs';
 import { buildEvent, renderReport, wasDetected } from './report.mjs';
 import { PATHS, PROMPT, SETUPS } from './scenarios.mjs';
 import { findClaude } from './system.mjs';
@@ -73,6 +74,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       keep: { type: 'boolean', default: false },
     },
   });
+  const folder = values.out && resultsFolder(values.out);
   const events = [];
   for (const setupId of values.setup) {
     // Each attempt has its own folder, account and model server.
@@ -89,11 +91,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     events,
   };
   const report = renderReport(run);
-  if (values.out) {
-    mkdirSync(resolve(values.out), { recursive: true });
-    writeFileSync(join(values.out, 'events.json'), JSON.stringify(run, null, 2) + '\n');
-    writeFileSync(join(values.out, 'events.md'), report);
-  } else {
-    console.log(report);
-  }
+  if (folder) writeRecords(folder, run, report);
+  else console.log(report);
 }

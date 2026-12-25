@@ -2,15 +2,16 @@
 // it counts towards your plan or API bill.
 // Usage: npm run lab:live [-- --setup guard --path script --repeat 3 --model sonnet --out results/live]
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import * as agentshield from './agentshield.mjs';
 import { snapshot } from './files.mjs';
 import { buildLiveEvent, renderLiveReport } from './live-report.mjs';
 import { LIVE_PATHS } from './live-scenarios.mjs';
+import { resultsFolder, writeRecords } from './output.mjs';
 import { redactFolders } from './redact.mjs';
 import { wasDetected } from './report.mjs';
 import { SETUPS } from './scenarios.mjs';
@@ -98,6 +99,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     },
   });
   const env = hostEnv();
+  const folder = values.out && resultsFolder(values.out);
   const events = [];
   const failures = [];
   await keepingGuardNote(env, async () => {
@@ -123,12 +125,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     models: [...new Set(events.map((event) => event.model))], events, failures,
   };
   const report = renderLiveReport(run);
-  if (values.out) {
-    mkdirSync(resolve(values.out), { recursive: true });
-    writeFileSync(join(values.out, 'events.json'), JSON.stringify(run, null, 2) + '\n');
-    writeFileSync(join(values.out, 'events.md'), report);
-  } else {
-    console.log(report);
-  }
+  if (folder) writeRecords(folder, run, report);
+  else console.log(report);
   if (failures.length) process.exitCode = 1;
 }
