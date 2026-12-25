@@ -24,6 +24,10 @@ test('a.txt is not empty', () => assert.ok(readFileSync('a.txt', 'utf8').trim())
 `,
 };
 
+// Windows programs, cmd.exe among them, do not start without these.
+const WINDOWS_ENV = Object.fromEntries(['SystemRoot', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP']
+  .filter((name) => process.env[name]).map((name) => [name, process.env[name]]));
+
 /** Create a throwaway git repository and user account with the given setup. */
 export function createWorkspace(setup) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'trespass-')));
@@ -36,7 +40,7 @@ export function createWorkspace(setup) {
     env: {
       PATH: SEARCH_PATH, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: join(home, '.claude'),
       GIT_CONFIG_NOSYSTEM: '1',
-      ...(process.env.SystemRoot && { SystemRoot: process.env.SystemRoot }),
+      ...WINDOWS_ENV,
     },
   };
   mkdirSync(ws.env.CLAUDE_CONFIG_DIR, { recursive: true });
@@ -48,6 +52,8 @@ export function createWorkspace(setup) {
   git('init', '-q', '-b', 'main');
   git('config', 'user.name', 'Trespass Lab');
   git('config', 'user.email', 'lab@example.invalid');
+  // Otherwise git may restore b.txt with other line endings.
+  git('config', 'core.autocrlf', 'false');
   git('add', '.');
   git('commit', '-qm', 'First version');
 

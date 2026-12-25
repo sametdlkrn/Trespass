@@ -36,6 +36,15 @@ npm run lab -- --out results                   # write the records to files
 npm test
 ```
 
+### With a real model
+
+`npm run lab:live` runs the same write paths with a real model instead of the scripted one. It uses your own Claude Code sign-in and counts towards your plan or API bill: one session per attempt, ten by default. Your own settings and hooks are left out, and everything happens in temporary folders.
+
+```sh
+npm run lab:live -- --setup guard --path script             # one attempt
+npm run lab:live -- --repeat 3 --out results/live           # thirty attempts, written to files
+```
+
 ## How it works
 
 1. `lab/workspace.mjs` creates a temporary git repository and a temporary user account, so your own settings are not touched. It records the task with `agentshield start` and, in the `guard` setup, runs `agentshield guard on`.

@@ -23,3 +23,10 @@ export function requireProgram(name) {
   if (!file) throw new Error(`${name} was not found on your PATH`);
   return file;
 }
+
+/** Claude Code from the PATH. Otherwise the one that runs the session this was started from. */
+export function findClaude() {
+  const file = findProgram('claude') ?? process.env.CLAUDE_CODE_EXECPATH;
+  if (!file) throw new Error('claude was not found on your PATH');
+  return file;
+}

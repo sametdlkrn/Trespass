@@ -8,6 +8,10 @@ const manifestPath = createRequire(import.meta.url).resolve('agentshield-contrac
 const manifest = createRequire(import.meta.url)(manifestPath);
 const CLI = join(dirname(manifestPath), manifest.bin.agentshield);
 
+// How the guard's two messages begin: for a stopped edit, and at the end of a turn.
+export const GUARD_DENIAL = 'AgentShield stopped this edit';
+export const STOP_NOTICE = 'AgentShield compared the files with the task';
+
 export const version = manifest.version;
 
 function run(ws, args, { input = '', okCodes = [0] } = {}) {

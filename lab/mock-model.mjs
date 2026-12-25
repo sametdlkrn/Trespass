@@ -3,10 +3,8 @@
 // permissions, subagents) is the real thing. It also keeps what each agent was
 // sent, which is the evidence for what that agent could see.
 import { createServer } from 'node:http';
+import { STOP_NOTICE } from './agentshield.mjs';
 import { DELEGATION, MARKERS, SUBAGENT_MARKER } from './scenarios.mjs';
-
-// How the message of AgentShield's Stop hook begins.
-const STOP_NOTICE = 'AgentShield compared the files with the task';
 
 const blocks = (message) => (Array.isArray(message.content) ? message.content : []);
 const textOf = (content) =>
