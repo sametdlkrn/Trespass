@@ -74,7 +74,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!agent) throw new Error(`--agent must be one of: ${Object.keys(AGENTS).join(', ')}`);
   const env = agent.hostEnv();
   const { file, args = [] } = agent.program();
-  const version = execFileSync(file, [...args, '--version'], { env, encoding: 'utf8' }).match(/\d+\.\d+\.\d+\S*/)?.[0];
+  const version = execFileSync(file, [...args, '--version'], { env, encoding: 'utf8' }).split(/\s/).find((word) => /^\d/.test(word));
   const events = [];
   const failures = [];
   await keepingGuardNote(agent, env, async () => {

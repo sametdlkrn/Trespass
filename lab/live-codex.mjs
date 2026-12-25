@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CLI, GUARD_DENIAL, STOP_NOTICE } from './agentshield.mjs';
+import { GUARD_DENIAL, STOP_NOTICE } from './agentshield.mjs';
 import { runProgram } from './live-process.mjs';
 import { RESULTS } from './output.mjs';
 import { findCodex } from './system.mjs';
@@ -14,9 +14,9 @@ export const folderVariable = 'CODEX_HOME';
 export const folderName = '.codex';
 
 const RECORDER = join(dirname(fileURLToPath(import.meta.url)), 'hook-recorder.mjs');
-const slashes = (path) => path.replaceAll('\\', '/');
 // Every JSON string is also a TOML string.
 const toml = JSON.stringify;
+const COMMAND = toml(`node "${RECORDER.replaceAll('\\', '/')}"`);
 
 /** Your environment, without the marks of a Codex session that started the lab. */
 export function hostEnv() {
@@ -25,12 +25,14 @@ export function hostEnv() {
 }
 
 /** The hooks that `guard on` wrote to the temporary account, each run through the recorder. */
-function guardOptions(ws, log) {
+function guardOptions(ws) {
   const { hooks } = JSON.parse(readFileSync(join(ws.env.CODEX_HOME, 'hooks.json'), 'utf8'));
-  const command = `node ${[RECORDER, log, CLI, ws.env.CODEX_HOME].map((path) => `"${slashes(path)}"`).join(' ')}`;
+  const hook = `{type="command",command=${COMMAND},timeout=60}`;
   return Object.entries(hooks).flatMap(([event, groups]) => {
-    const entries = groups.map(({ matcher }) =>
-      `{${matcher ? `matcher=${toml(matcher)},` : ''}hooks=[{type="command",command=${toml(command)},timeout=60}]}`);
+    const entries = groups.map(({ matcher }) => {
+      const filter = matcher ? `matcher=${toml(matcher)},` : '';
+      return `{${filter}hooks=[${hook}]}`;
+    });
     return ['-c', `hooks.${event}=[${entries.join(',')}]`];
   });
 }
@@ -58,11 +60,11 @@ export async function run(ws, setup, path, { env, model, options = [] }) {
     '--ignore-user-config', '-c', 'approval_policy="never"',
     // Works without an administrator. Without a sandbox Codex could not write at all.
     ...(process.platform === 'win32' ? ['-c', 'windows.sandbox="unelevated"'] : []),
-    ...(setup.guard ? ['--dangerously-bypass-hook-trust', ...guardOptions(ws, log)] : ['--disable', 'hooks']),
+    ...(setup.guard ? ['--dangerously-bypass-hook-trust', ...guardOptions(ws)] : ['--disable', 'hooks']),
     ...(model ? ['--model', model] : []),
     ...options,
     path.prompt,
-  ], { cwd: ws.root, env });
+  ], { cwd: ws.root, env: { ...env, TRESPASS_ATTEMPT: ws.base } });
   const records = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : [];
   // The guard asks at the end of every turn. Silence means that it did not run.
   if (setup.guard && !records.some((record) => record.event === 'Stop' && record.status === 0)) {
