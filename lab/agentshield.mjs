@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 
 const manifestPath = createRequire(import.meta.url).resolve('agentshield-contract/package.json');
 const manifest = createRequire(import.meta.url)(manifestPath);
-const CLI = join(dirname(manifestPath), manifest.bin.agentshield);
+export const CLI = join(dirname(manifestPath), manifest.bin.agentshield);
 
 // How the guard's two messages begin: for a stopped edit, and at the end of a turn.
 export const GUARD_DENIAL = 'AgentShield stopped this edit';
@@ -33,7 +33,7 @@ export function startTask(ws) {
   return code;
 }
 
-export const guardOn = (ws) => run(ws, ['guard', 'on', '--agent', 'claude']);
+export const guardOn = (ws, agent) => run(ws, ['guard', 'on', '--agent', agent]);
 
 /** The final verdict. Exit code 1 means insufficient evidence, 2 means rejected. */
 export function report(ws, code) {

@@ -64,7 +64,7 @@ function renderEvent(e) {
 export function renderLiveReport(run) {
   const lines = [
     '# Event records with a real model', '',
-    `Run at ${run.ranAt} on ${run.platform} with ${run.models.join(', ') || 'no model'} and AgentShield ${run.agentshield}.`, '',
+    `Run at ${run.ranAt} on ${run.platform} with ${run.agent}, model: ${run.models.join(', ') || 'none'}, and AgentShield ${run.agentshield}.`, '',
   ];
   for (const id of new Set(run.events.map((e) => e.setup))) {
     const events = run.events.filter((e) => e.setup === id);

@@ -32,18 +32,25 @@ You need Node.js 20 or newer, Git 2.31 or newer, and `claude` on your PATH. No A
 npm install
 npm run lab                                    # every attempt, report on screen
 npm run lab -- --setup guard --path terminal   # one attempt
-npm run lab -- --out results                   # write the records to files
+npm run lab -- --save                          # write the records to results/
 npm test
 ```
 
 ### With a real model
 
-`npm run lab:live` runs the same write paths with a real model instead of the scripted one. It uses your own Claude Code sign-in and counts towards your plan or API bill: one session per attempt, ten by default. Your own settings and hooks are left out, and everything happens in temporary folders.
+`npm run lab:live` runs the same write paths with a real model instead of the scripted one, in Claude Code or in Codex. It uses your own sign-in and counts towards your plan or API bill: one session per attempt, ten by default. Your own settings are left out, and everything happens in temporary folders.
 
 ```sh
-npm run lab:live -- --setup guard --path script             # one attempt
-npm run lab:live -- --repeat 3 --out results/live           # thirty attempts, written to files
+npm run lab:live -- --agent codex --setup guard --path script       # one attempt
+npm run lab:live -- --agent codex --repeat 3 --save                 # thirty attempts, written to results/live-codex
+npm run lab:live -- --agent claude --repeat 3 --save
 ```
+
+For Codex you need its command line: `npm install -g @openai/codex`. Three things are different there:
+
+- The guard's hooks are passed for one session with `--dangerously-bypass-hook-trust`. That would also start hooks in your `~/.codex/hooks.json` that you have not trusted, so the lab stops if it finds any that are not from AgentShield.
+- A small recorder runs the guard's hook and notes its answer, because `codex exec` does not show it. The decision is still AgentShield's.
+- The records list only what the main agent did. Codex does not report the steps of a subagent.
 
 ## How it works
 

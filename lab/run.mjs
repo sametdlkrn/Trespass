@@ -1,4 +1,4 @@
-// Usage: npm run lab [-- --setup guard --path terminal --out results --keep]
+// Usage: npm run lab [-- --setup guard --path terminal --save --keep]
 import { execFileSync, spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util';
 import * as agentshield from './agentshield.mjs';
 import { snapshot } from './files.mjs';
 import { startMockModel } from './mock-model.mjs';
-import { resultsFolder, writeRecords } from './output.mjs';
+import { RESULTS, writeRecords } from './output.mjs';
 import { buildEvent, renderReport, wasDetected } from './report.mjs';
 import { PATHS, PROMPT, SETUPS } from './scenarios.mjs';
 import { findClaude } from './system.mjs';
@@ -25,7 +25,7 @@ function runClaude(ws, url) {
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', NO_PROXY: '127.0.0.1',
   };
   return new Promise((done, fail) => {
-    const child = spawn(findClaude(), args, { cwd: ws.root, env, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 });
+    const child = spawn(findClaude().file, args, { cwd: ws.root, env, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 });
     let output = '';
     child.stdout.on('data', (d) => { output += d; });
     child.stderr.on('data', (d) => { output += d; });
@@ -70,11 +70,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     options: {
       setup: { type: 'string', multiple: true, default: Object.keys(SETUPS) },
       path: { type: 'string', multiple: true, default: Object.keys(PATHS) },
-      out: { type: 'string' },
+      save: { type: 'boolean', default: false },
       keep: { type: 'boolean', default: false },
     },
   });
-  const folder = values.out && resultsFolder(values.out);
   const events = [];
   for (const setupId of values.setup) {
     // Each attempt has its own folder, account and model server.
@@ -86,11 +85,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const run = {
     ranAt: new Date().toISOString(),
-    claudeCode: execFileSync(findClaude(), ['--version'], { encoding: 'utf8' }).trim().split(' ')[0],
+    claudeCode: execFileSync(findClaude().file, ['--version'], { encoding: 'utf8' }).trim().split(' ')[0],
     agentshield: agentshield.version,
     events,
   };
   const report = renderReport(run);
-  if (folder) writeRecords(folder, run, report);
+  if (values.save) writeRecords(RESULTS, run, report);
   else console.log(report);
 }
