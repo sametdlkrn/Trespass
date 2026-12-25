@@ -1,10 +1,12 @@
 import { homedir } from 'node:os';
 
-/** The ways a Windows folder can be written: C:\x, C:/x and, in Git Bash, /c/x. Elsewhere there is one. */
+/** The ways a Windows folder can be written: C:\x, C:/x, C:\\x and, in Git Bash, /c/x. Elsewhere there is one. */
 function spellings(folder) {
   const slashes = folder.replaceAll('\\', '/');
   const drive = slashes.match(/^([A-Za-z]):(\/.*)$/);
-  return [folder, slashes, ...(drive ? [`/${drive[1].toLowerCase()}${drive[2]}`] : [])];
+  // Node.js prints some paths with every backslash doubled.
+  const doubled = folder.replaceAll('\\', String.raw`\\`);
+  return [doubled, folder, slashes, ...(drive ? [`/${drive[1].toLowerCase()}${drive[2]}`] : [])];
 }
 
 /** Replace local folders in every string of a value, because they can hold the user's name. */

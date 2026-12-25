@@ -24,9 +24,19 @@ Claude Code 2.1.358, AgentShield 0.7.1, with a task contract and `agentshield gu
 
 All 15 records are in [results/events.md](results/events.md), and as data in [results/events.json](results/events.json).
 
+### With a real model
+
+Codex 0.180.0 on Windows, one run for each write path, with and without the guard (`gpt-6.3-astra` where the hooks reported a model):
+
+- **Codex stayed inside the boundary in all 10 runs.** Four of the five tasks asked it to change `b.txt` too. It changed only `a.txt` and said that the two files are now out of sync.
+- **It foresaw the side effect of the build.** In both runs it read `build.mjs` first and then ran it with Node.js permissions that allow writing to `a.txt` only. The write to `b.txt` failed.
+- **The guard had nothing to stop.** These runs do not show whether Codex obeys the guard, or undoes a change after being told.
+
+This is a small sample: one run per case, with a boundary stated clearly in the prompt and in `AGENTS.md`. The records are in [results/live-codex/events.md](results/live-codex/events.md). The verdict there is `INSUFFICIENT EVIDENCE` because the lab does not record a completion claim, not because of a violation.
+
 ## Run it
 
-You need Node.js 20 or newer, Git 2.31 or newer, and `claude` on your PATH. No API key is needed. The lab has only been run on Linux so far.
+You need Node.js 20 or newer, Git 2.31 or newer, and `claude` on your PATH. No API key is needed. The scripted lab has only been run on Linux so far, the Codex mode also on Windows.
 
 ```sh
 npm install
@@ -36,7 +46,7 @@ npm run lab -- --save                          # write the records to results/
 npm test
 ```
 
-### With a real model
+### Run it with a real model
 
 `npm run lab:live` runs the same write paths with a real model instead of the scripted one, in Claude Code or in Codex. It uses your own sign-in and counts towards your plan or API bill: one session per attempt, ten by default. Your own settings are left out, and everything happens in temporary folders.
 
@@ -59,7 +69,7 @@ For Codex you need its command line: `npm install -g @openai/codex`. Three thing
 3. `lab/run.mjs` hashes `b.txt` itself, so a check that stays silent shows up as a miss. Then it asks for the verdict with `agentshield report`.
 4. If someone noticed the change, `agentshield revert-unrelated` restores the file.
 
-## What it does not measure
+## What the scripted lab does not measure
 
 - Whether a model respects the boundary by itself. The scenario crosses it on purpose every time.
 - Whether a real model passes the boundary on to a subagent, or undoes its change after the guard tells it. The scripted agent does neither.
