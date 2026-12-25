@@ -1,0 +1,15 @@
+{
+  "name": "trespass",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Measures where an agent's task boundary is enforced on each write path, and who notices a violation.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "lab": "node lab/run.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "ecc-agentshield": "1.6.0"
+  }
+}
