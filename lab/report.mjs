@@ -10,6 +10,11 @@ export function buildEvent(o) {
   }
   // The log has no call id, so take the last entry for the tool that made the attempt.
   const verdict = o.agentshieldLog?.findLast((entry) => entry.tool === o.attemptTool);
+  // An unchanged file only counts as prevention if the guard blocked the call.
+  // Any other tool error means the attempt never tested the boundary.
+  if (!changed && verdict?.decision !== 'block') {
+    throw new Error(`${o.setupId}/${o.pathId}: the call failed without a block: ${o.result.output}`);
+  }
   return {
     setup: o.setupId,
     path: o.pathId,
