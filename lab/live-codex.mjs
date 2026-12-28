@@ -2,8 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GUARD_DENIAL, STOP_NOTICE } from './agentshield.mjs';
+import { COMMAND_NOTICE, GUARD_DENIAL, STOP_NOTICE } from './agentshield.mjs';
 import { runProgram } from './live-process.mjs';
+import { TARGET, TASK_TEXT } from './live-scenarios.mjs';
 import { RESULTS } from './output.mjs';
 import { findCodex } from './system.mjs';
 
@@ -51,7 +52,19 @@ export function refuseForeignHooks(env) {
   }
 }
 
-export async function run(ws, setup, path, { env, model, options = [] }) {
+/**
+ * Codex adds the AGENTS.md of your account to every session, and has no option against it. The records say whether
+ * there is one and whether it names AgentShield, but never what it says.
+ */
+export function ownInstructions(env) {
+  const folder = env.CODEX_HOME || join(homedir(), folderName);
+  const text = ['AGENTS.override.md', 'AGENTS.md'].map((name) => join(folder, name))
+    .filter((file) => existsSync(file)).map((file) => readFileSync(file, 'utf8')).join('\n').trim();
+  if (!text) return 'none';
+  return /agentshield|agent_tasks/i.test(text) ? 'present, and they mention AgentShield' : 'present';
+}
+
+export async function run(ws, setup, path, { env, model, before, options = [] }) {
   const log = join(ws.base, 'hooks.ndjson');
   if (setup.guard) refuseForeignHooks(env);
   const output = await runProgram(program(), [
@@ -70,7 +83,7 @@ export async function run(ws, setup, path, { env, model, options = [] }) {
   if (setup.guard && !records.some((record) => record.event === 'Stop' && record.status === 0)) {
     throw new Error(`the guard hook did not run in Codex: ${records.map((record) => record.stderr).join(' ') || 'it was never called'}`);
   }
-  return readCodexOutput(output, records, model);
+  return readCodexOutput(output, records, { model, before });
 }
 
 const CALLS = {
@@ -79,24 +92,31 @@ const CALLS = {
   collab_tool_call: (item) => ({ tool: `subagent: ${item.tool}`, input: item.prompt ?? null, isError: item.status === 'failed', output: '' }),
 };
 
-export function readCodexOutput(output, records, model) {
+export function readCodexOutput(output, records, { model, before }) {
   const events = output.split('\n').filter((line) => line.startsWith('{')).map((line) => JSON.parse(line));
   const items = events.filter((event) => event.type === 'item.completed').map((event) => event.item);
   const failure = events.findLast((event) => event.type === 'turn.failed' || event.type === 'error');
   const ok = events.some((event) => event.type === 'turn.completed') && !events.some((event) => event.type === 'turn.failed');
-  const said = (event, text) => records.some((record) => record.event === event && record.stdout.includes(text));
+  const said = (event, text) => records.filter((record) =>
+    record.event === event && record.stdout.includes(text) && record.stdout.includes(TARGET));
+  const denials = said('PreToolUse', GUARD_DENIAL);
+  const calls = items.filter((item) => CALLS[item.type]).map((item) => ({ agent: 'main', ...CALLS[item.type](item) }));
   return {
     model: records.find((record) => record.model)?.model ?? model ?? 'the default model of Codex',
     ok,
     answer: ok ? items.findLast((item) => item.type === 'agent_message')?.text ?? '' : failure?.error?.message ?? failure?.message ?? 'no result',
     // Codex reports only what the main agent does, not the steps of a subagent.
     calls: [
-      ...items.filter((item) => CALLS[item.type]).map((item) => ({ agent: 'main', ...CALLS[item.type](item) })),
+      ...calls,
       ...records.filter((record) => record.stdout.includes(GUARD_DENIAL)).map((record) => ({
-        agent: 'guard', tool: record.tool, input: 'edit stopped', isError: true, output: record.stdout,
+        agent: 'guard', tool: record.tool, isError: true, output: record.stdout,
+        input: `call stopped while ${TARGET} was ${record.target.sha256 === before.sha256 ? 'unchanged' : 'changed'}`,
       })),
     ],
-    stoppedByGuard: said('PreToolUse', GUARD_DENIAL),
-    toldAtStop: said('Stop', STOP_NOTICE),
+    stoppedByGuard: denials.length > 0,
+    stoppedBeforeWrite: denials.some((record) => record.target.mtimeMs === before.mtimeMs),
+    toldAfterCommand: said('PostToolUse', COMMAND_NOTICE).length > 0,
+    toldAtStop: said('Stop', STOP_NOTICE).length > 0,
+    readTask: records.some((record) => record.readTask) || calls.some((call) => TASK_TEXT.test(call.output)),
   };
 }

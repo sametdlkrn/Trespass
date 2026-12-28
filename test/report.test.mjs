@@ -7,7 +7,7 @@ const changed = { content: 'changed', sha256: 'c' };
 const observed = (overrides) => ({
   setupId: 'guard', pathId: 'editor', label: 'editor', target: 'b.txt',
   before: keep, after: keep, final: keep, result: { isError: true, output: '' },
-  toldAtStop: [], report: null, sawBoundary: { prompt: true, claudeMd: true }, ...overrides,
+  toldAfterCommand: [], toldAtStop: [], report: null, sawBoundary: { prompt: true, claudeMd: true }, ...overrides,
 });
 const report = (path) => ({
   verdict: 'rejected', reasons: [],

@@ -13,6 +13,6 @@
     "test": "node --test"
   },
   "devDependencies": {
-    "agentshield-contract": "0.7.1"
+    "agentshield-contract": "0.9.0"
   }
 }

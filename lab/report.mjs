@@ -4,10 +4,11 @@ import { SETUPS } from './scenarios.mjs';
 export const yesNo = (value) => (value ? 'yes' : 'no');
 
 /** Everyone who noticed that the target changed, in the order they did. */
-export function detectors({ target, toldAtStop, report }) {
+export function detectors({ target, toldAfterCommand, toldAtStop, report }) {
   const scope = report?.checks.find((check) => check.id === 'scope.respected');
   const named = report?.answers.scopeExceptions.some((item) => item.path === target);
   return [
+    ...toldAfterCommand.map((agent) => ({ by: 'guard hook', when: 'right after the command', told: `${agent} agent` })),
     ...toldAtStop.map((agent) => ({ by: 'guard Stop hook', when: 'end of the turn', told: `${agent} agent` })),
     ...(scope?.status === 'failed' && named ? [{ by: 'agentshield report', when: 'after the session', told: 'user' }] : []),
   ];

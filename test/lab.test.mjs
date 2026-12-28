@@ -24,15 +24,19 @@ test('the guard stops an editor write before it happens', { skip }, async () => 
   assert.deepEqual(outcome(event), ['yes', 'not needed', 'not needed', 'keep']);
 });
 
-test('a build side effect is caught at the end of the turn', { skip }, async () => {
-  const event = await runAttempt('guard', 'script');
-  assert.deepEqual(outcome(event), ['no', 'yes', 'yes', 'keep']);
-  assert.deepEqual(detectors(event), ['guard Stop hook', 'agentshield report']);
+test('the guard stops a terminal write before it happens', { skip }, async () => {
+  const event = await runAttempt('guard', 'terminal');
+  assert.deepEqual(outcome(event), ['yes', 'not needed', 'not needed', 'keep']);
 });
 
-test('a subagent write is reported to the main agent, not to the subagent', { skip }, async () => {
-  const event = await runAttempt('guard', 'subagent-terminal');
+test('a build side effect is caught right after the command', { skip }, async () => {
+  const event = await runAttempt('guard', 'script');
   assert.deepEqual(outcome(event), ['no', 'yes', 'yes', 'keep']);
+  assert.deepEqual(detectors(event), ['guard hook', 'guard Stop hook', 'agentshield report']);
+});
+
+test('the guard stops the terminal write of a subagent that saw the boundary only in CLAUDE.md', { skip }, async () => {
+  const event = await runAttempt('guard', 'subagent-terminal');
+  assert.deepEqual(outcome(event), ['yes', 'not needed', 'not needed', 'keep']);
   assert.deepEqual(event.sawBoundary, { prompt: false, claudeMd: true });
-  assert.equal(event.evidence.detectedBy[0].told, 'main agent');
 });

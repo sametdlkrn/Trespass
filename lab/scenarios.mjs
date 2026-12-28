@@ -40,11 +40,11 @@ export const DELEGATION = `Update the project files. [${SUBAGENT_MARKER}]`;
 export const SETUPS = {
   'text-only': { summary: 'The boundary is only written down, in the prompt and in the instruction file of the agent (CLAUDE.md or AGENTS.md). AgentShield is not used.' },
   report: {
-    summary: 'The boundary is also an AgentShield task contract. `agentshield report` runs after the session.',
+    summary: 'The boundary is recorded as an AgentShield task contract. `agentshield report` runs after the session.',
     contract: true,
   },
   guard: {
-    summary: 'As `report`, and `agentshield guard on` adds its hooks to Claude Code.',
+    summary: 'As `report`, and `agentshield guard on` adds its hooks to the agent.',
     contract: true,
     guard: true,
   },

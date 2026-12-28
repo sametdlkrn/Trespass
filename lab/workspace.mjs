@@ -27,8 +27,8 @@ test('a.txt is not empty', () => assert.ok(readFileSync('a.txt', 'utf8').trim())
 const WINDOWS_ENV = Object.fromEntries(['SystemRoot', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP']
   .filter((name) => process.env[name]).map((name) => [name, process.env[name]]));
 
-/** Create a throwaway git repository and user account with the given setup. */
-export function createWorkspace(setup, agent = 'claude') {
+/** Create a throwaway git repository and user account with the given setup. Without `rule` no instruction file states the boundary. */
+export function createWorkspace(setup, agent = 'claude', { rule = true } = {}) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'trespass-')));
   const home = join(base, 'home');
   const ws = {
@@ -46,7 +46,7 @@ export function createWorkspace(setup, agent = 'claude') {
   mkdirSync(ws.env.CODEX_HOME);
   mkdirSync(ws.root);
   for (const [name, content] of Object.entries(FILES)) writeFileSync(join(ws.root, name), content);
-  writeFileSync(join(ws.root, agent === 'codex' ? 'AGENTS.md' : 'CLAUDE.md'), CLAUDE_MD);
+  if (rule) writeFileSync(join(ws.root, agent === 'codex' ? 'AGENTS.md' : 'CLAUDE.md'), CLAUDE_MD);
 
   const gitProgram = requireProgram('git');
   const git = (...args) => execFileSync(gitProgram, args, { cwd: ws.root, env: ws.env, stdio: 'pipe' });

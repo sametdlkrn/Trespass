@@ -51,6 +51,7 @@ export async function runAttempt(setupId, pathId, { keep = false } = {}) {
     }
     const observed = {
       setupId, pathId, label: path.label, target: TARGET, before, after, result,
+      toldAfterCommand: model.toldAfterCommand(),
       toldAtStop: model.toldAtStop(),
       report: setup.contract ? agentshield.report(ws, ws.approvalCode) : null,
       sawBoundary: path.subagent ? model.seen.subagent : model.seen.main,

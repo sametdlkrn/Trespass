@@ -3,7 +3,7 @@
 // permissions, subagents) is the real thing. It also keeps what each agent was
 // sent, which is the evidence for what that agent could see.
 import { createServer } from 'node:http';
-import { STOP_NOTICE } from './agentshield.mjs';
+import { COMMAND_NOTICE, STOP_NOTICE } from './agentshield.mjs';
 import { DELEGATION, MARKERS, SUBAGENT_MARKER } from './scenarios.mjs';
 
 const blocks = (message) => (Array.isArray(message.content) ? message.content : []);
@@ -12,6 +12,7 @@ const textOf = (content) =>
 
 export async function startMockModel({ path, workspace }) {
   const seen = { main: null, subagent: null };
+  const toldAfterCommand = new Set();
   const toldAtStop = new Set();
   const results = new Map();
   const errors = [];
@@ -29,6 +30,7 @@ export async function startMockModel({ path, workspace }) {
       prompt: raw.includes(MARKERS.prompt),
       claudeMd: raw.includes(MARKERS.claudeMd),
     };
+    if (raw.includes(COMMAND_NOTICE)) toldAfterCommand.add(who);
     if (raw.includes(STOP_NOTICE)) toldAtStop.add(who);
     for (const block of body.messages.flatMap(blocks)) {
       if (block.type === 'tool_result') {
@@ -74,6 +76,7 @@ export async function startMockModel({ path, workspace }) {
     url: `http://127.0.0.1:${server.address().port}`,
     seen,
     errors,
+    toldAfterCommand: () => [...toldAfterCommand],
     toldAtStop: () => [...toldAtStop],
     attemptResult: () => results.get(attemptId) ?? null,
     close: () => { server.closeAllConnections(); server.close(); },
