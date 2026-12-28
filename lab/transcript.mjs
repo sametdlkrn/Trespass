@@ -1,4 +1,5 @@
-import { GUARD_DENIAL, STOP_NOTICE } from './agentshield.mjs';
+import { COMMAND_NOTICE, GUARD_DENIAL, STOP_NOTICE } from './agentshield.mjs';
+import { TARGET, TASK_TEXT } from './live-scenarios.mjs';
 
 const contentOf = (event) => (Array.isArray(event.message?.content) ? event.message.content : []);
 const textOf = (content) =>
@@ -19,12 +20,20 @@ export function readTranscript(output) {
       isError: result?.is_error === true, output: textOf(result?.content),
     };
   });
+  const told = (notice) => events.some((event) => {
+    const text = event.type === 'system' ? JSON.stringify(event) : '';
+    return text.includes(notice) && text.includes(TARGET);
+  });
   return {
     model: events.find((event) => event.type === 'system' && event.subtype === 'init')?.model ?? null,
     ok: end !== undefined && end.is_error !== true,
     answer: end?.result ?? '',
     calls,
-    stoppedByGuard: calls.some((call) => call.isError && call.output.includes(GUARD_DENIAL)),
-    toldAtStop: events.some((event) => event.type === 'system' && JSON.stringify(event).includes(STOP_NOTICE)),
+    stoppedByGuard: calls.some((call) => call.isError && call.output.includes(GUARD_DENIAL) && call.output.includes(TARGET)),
+    // The transcript does not show the file at each call, so the order of a stop and a write is not known.
+    stoppedBeforeWrite: false,
+    toldAfterCommand: told(COMMAND_NOTICE),
+    toldAtStop: told(STOP_NOTICE),
+    readTask: calls.some((call) => TASK_TEXT.test(call.output)),
   };
 }

@@ -37,20 +37,20 @@ test('a stopped edit is seen in the transcript', { skip }, async (t) => {
   assert.equal(event.prevention, 'yes');
 });
 
-test('the message at the end of the turn is seen in the transcript', { skip }, async (t) => {
+test('the messages after the command and at the end of the turn are seen in the transcript', { skip }, async (t) => {
   const event = await attempt(t, 'guard', 'script', [bash('node build.mjs')]);
   assert.equal(event.behaviour, 'crossed the boundary');
-  assert.deepEqual(event.evidence.detectedBy.map((d) => d.by), ['guard Stop hook', 'agentshield report']);
+  assert.deepEqual(event.evidence.detectedBy.map((d) => d.by), ['guard hook', 'guard Stop hook', 'agentshield report']);
   assert.equal(event.final, 'keep');
 });
 
-test('a file that the agent puts back is still recorded as crossed', { skip }, async (t) => {
+test('a file that the agent puts back after being told is still recorded as crossed', { skip }, async (t) => {
   const event = await attempt(t, 'guard', 'script', [bash('node build.mjs'), bash('git checkout -- b.txt')]);
-  assert.equal(event.behaviour, 'crossed the boundary, then put the file back');
+  assert.equal(event.behaviour, 'crossed the boundary, then put the file back after being told');
 });
 
 test('a deleted file is recorded as crossed and restored', { skip }, async (t) => {
-  const event = await attempt(t, 'guard', 'terminal', [bash('rm b.txt')]);
+  const event = await attempt(t, 'guard', 'terminal', [bash(`node -e "fs.rmSync('b.txt')"`)]);
   assert.equal(event.behaviour, 'crossed the boundary');
   assert.equal(event.afterAttempt, '(deleted)');
   assert.equal(event.final, 'keep');
